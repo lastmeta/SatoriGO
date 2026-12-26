@@ -45,8 +45,8 @@ class SatoriPageView(private val activity: ComponentActivity, private val app: E
         fun said(text: String, origin: String)
         /** Whether the window is to be secure for what the page shows. */
         fun secret(shown: Boolean)
-        /** How the page stands, and whether a bar of its own is there for the app's to stand aside for. */
-        fun stands(load: Load, ownBar: Boolean)
+        /** How the page stands. */
+        fun stands(load: Load)
         /** The Wallet button in the page's own bar was pressed. */
         fun walletAsked()
         /** A finger on the page: the app is in use. */
@@ -57,6 +57,10 @@ class SatoriPageView(private val activity: ComponentActivity, private val app: E
 
     val view = WebView(activity)
     private var sight = Sight()
+    // Where the app put the view, in CSS px from the screen's edges (show).
+    private var top = 0.0
+    private var overBar = 0.0
+    private var edge = 0.0
     private var reply: JavaScriptReplyProxy? = null
     private var atStart: ScriptHandler? = null
     private var dark: Boolean? = null
@@ -127,13 +131,14 @@ class SatoriPageView(private val activity: ComponentActivity, private val app: E
 
     override fun ask(run: Boolean) = questions.put(run, sight.load)
 
-    /** Onto the app's tab, between [top] and [bottom] CSS px from the screen's edges. */
-    fun show(top: Double, bottom: Double, dark: Boolean) {
-        val density = activity.resources.displayMetrics.density
-        view.layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT).apply {
-            topMargin = (top * density).roundToInt()
-            bottomMargin = (bottom * density).roundToInt()
-        }
+    /**
+     * Onto the app's tab: [top] CSS px below the screen's upper edge, and above its lower one by [overBar], on
+     * top of the app's bottom bar, or by [edge] where the page draws a bar of its own (lay).
+     */
+    fun show(top: Double, overBar: Double, edge: Double, dark: Boolean) {
+        this.top = top
+        this.overBar = overBar
+        this.edge = edge
         val first = this.dark == null
         if (able && this.dark != dark) {
             atStart?.remove()
@@ -143,7 +148,7 @@ class SatoriPageView(private val activity: ComponentActivity, private val app: E
         this.dark = dark
         see(sight.copy(tab = true, load = if (able) sight.load else Load.FAILED))
         if (first && able) view.loadUrl(SatoriPageRules.START)
-        app.stands(sight.load, sight.ownBar)
+        app.stands(sight.load)
     }
 
     fun hide() = see(sight.copy(tab = false))
@@ -180,11 +185,22 @@ class SatoriPageView(private val activity: ComponentActivity, private val app: E
     private fun see(next: Sight) {
         val was = sight
         sight = next
+        lay()
         if (next.secure != was.secure) app.secret(next.secure)
         view.visibility = if (next.visible) View.VISIBLE else View.GONE
         if (next.running != was.running) if (next.running) view.onResume() else view.onPause()
         back.isEnabled = next.visible && view.canGoBack()
         if (was.tab && !next.tab || was.front && !next.front) daily.left()
+    }
+
+    // Here, at the page's word, and not by the app's page: that one is drawn by the same process as the
+    // site's and waits its turn behind it, so both bars would show meanwhile.
+    private fun lay() {
+        val density = activity.resources.displayMetrics.density
+        view.layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT).apply {
+            topMargin = (top * density).roundToInt()
+            bottomMargin = (sight.floor(overBar, edge) * density).roundToInt()
+        }
     }
 
     private fun happened(event: Event) {
@@ -194,9 +210,9 @@ class SatoriPageView(private val activity: ComponentActivity, private val app: E
 
     /** Takes [next] in, and tells the app where that changes how the page stands. */
     private fun standing(next: Sight) {
-        val moved = next.load != sight.load || next.ownBar != sight.ownBar
+        val moved = next.load != sight.load
         see(next)
-        if (moved) app.stands(next.load, next.ownBar)
+        if (moved) app.stands(next.load)
         questions.stands(next.load)
     }
 

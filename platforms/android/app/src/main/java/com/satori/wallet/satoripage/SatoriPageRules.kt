@@ -163,8 +163,14 @@ object SatoriPageRules {
         /** Whether the window is to be secure for the page. One not seen asks nothing, and its word is kept. */
         val secure get() = secret && visible
 
-        /** Whether the app's bottom bar stands aside: the page said it draws one, and it is a page that is shown. */
+        /** Whether the page's own bar stands for the app's: it said it draws one, and it is a page that is shown. */
         val ownBar get() = bar && load == Load.SHOWN
+
+        /**
+         * How far above the screen's lower edge the view ends, in CSS px: [overBar], on top of the app's bottom
+         * bar, or, where the page's own bar stands for it, [edge], the phone's own room, covering the app's.
+         */
+        fun floor(overBar: Double, edge: Double) = if (ownBar) edge else overBar
 
         /** The page's word: a secret came on its screen, or left it. */
         fun hears(secret: Boolean) = copy(secret = secret, heard = true)

@@ -188,6 +188,17 @@ class SatoriPageRulesTest {
     }
 
     @Test
+    fun theViewEndsAboveTheAppsBarUnlessThePageDrawsItsOwnAndThenAtThePhonesEdge() {
+        val shown = Sight(tab = true, load = Load.SHOWN)
+        assertEquals(70.0, shown.floor(overBar = 70.0, edge = 34.0), 0.0)
+        assertEquals(34.0, shown.hearsBar(true).floor(overBar = 70.0, edge = 34.0), 0.0)
+        assertEquals(70.0, shown.hearsBar(true).hearsBar(false).floor(overBar = 70.0, edge = 34.0), 0.0)
+        // Left, it keeps its room for the way back; loading anew, it has the app's bar under it again.
+        assertEquals(34.0, shown.hearsBar(true).copy(tab = false).floor(overBar = 70.0, edge = 34.0), 0.0)
+        assertEquals(70.0, shown.hearsBar(true).after(Event.STARTED).floor(overBar = 70.0, edge = 34.0), 0.0)
+    }
+
+    @Test
     fun theWindowIsSecureForThePagesSecretOnlyWhileThePageIsSeenAndAgainWhenItIsSeenAgain() {
         val seen = Sight(tab = true, front = true, covered = false, load = Load.SHOWN, secret = true)
         assertTrue(seen.secure)

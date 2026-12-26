@@ -153,9 +153,11 @@ a job now: `adb shell cmd jobscheduler run -f <application id> 7303`.
 - The Satori tab has one bar at a time. The app puts `window.satoriAppBar` in the site's page at its
   start, and only then does the site's bar get a Wallet button; the page says over the same object
   `bar:on` or `bar:off` for its own bar (which at its first look, then at each change) and
-  `bar:wallet` for that button, which opens the Wallet tab. The app's bottom bar stands aside only
-  on the Satori tab, and only while the page that said `bar:on` is shown: with a page that says
-  nothing, one still loading or one that failed, and on every other screen, it stays.
+  `bar:wallet` for that button, which opens the Wallet tab. While the page that said `bar:on` is
+  shown, the view itself goes down to the phone's edge, over the app's bottom bar: with a page that
+  says nothing, one still loading or one that failed, it ends on top of that bar. The view does this
+  at the page's word, and goes away only once the app's page has drawn what comes after it, since
+  that page is drawn by the same process as the site's and may wait its turn.
 - While one of the app's own such screens is up, the keyboard is asked to learn nothing typed in any
   box of that screen, and to show no suggestions over a box that asks for none itself
   (`autocomplete="off"`: the phrase, key and code boxes, not a wallet's name), which is then told it

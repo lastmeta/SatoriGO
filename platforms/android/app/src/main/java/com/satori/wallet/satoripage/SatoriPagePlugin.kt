@@ -1,5 +1,6 @@
 package com.satori.wallet.satoripage
 
+import android.webkit.WebView
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
@@ -12,27 +13,40 @@ import com.satori.wallet.daily.DailyPhone
 @CapacitorPlugin(name = "SatoriPage")
 class SatoriPagePlugin : Plugin(), SatoriPageView.Events {
     private var page: SatoriPageView? = null
+    // Counts each show and hide: a hide waits for the app's page, and what was asked meanwhile stands.
+    private var turn = 0L
 
     // The daily run's job, set again where a force stop had taken it.
     override fun load() {
         DailyPhone.daily(context).appStarted()
     }
 
-    /** `{top, bottom, dark}`: onto the tab. The first time makes the view and loads the site, but not
+    /** `{top, bottom, edge, dark}`: onto the tab. The first time makes the view and loads the site, but not
      *  one whose process was lost: a phone too small for it would lose the process at every loading,
      *  so that one waits to be asked for. */
     @PluginMethod
     fun show(call: PluginCall) = onScreen(call) {
-        if (stopped) return@onScreen stands(SatoriPageRules.Load.STOPPED, false)
+        turn++
+        if (stopped) return@onScreen stands(SatoriPageRules.Load.STOPPED)
         val made = page ?: SatoriPageView(activity, this, DailyPhone.daily(context)).also {
             page = it
             (activity as MainActivity).addUnderCover(it.view)
         }
-        made.show(call.getDouble("top") ?: 0.0, call.getDouble("bottom") ?: 0.0, call.getBoolean("dark") != false)
+        fun at(name: String) = call.getDouble(name) ?: 0.0
+        made.show(at("top"), at("bottom"), at("edge"), call.getBoolean("dark") != false)
     }
 
+    /** Off the screen, once the app's page has drawn what the person goes to: gone at once, the view would
+     *  uncover what that page drew last, the tab's own waiting words. */
     @PluginMethod
-    fun hide(call: PluginCall) = onScreen(call) { page?.hide() }
+    fun hide(call: PluginCall) = onScreen(call) {
+        val asked = ++turn
+        bridge.webView.postVisualStateCallback(asked, object : WebView.VisualStateCallback() {
+            override fun onComplete(requestId: Long) {
+                if (requestId == turn) page?.hide()
+            }
+        })
+    }
 
     /** `{on}`. */
     @PluginMethod
@@ -67,8 +81,8 @@ class SatoriPagePlugin : Plugin(), SatoriPageView.Events {
 
     override fun secret(shown: Boolean) = (activity as MainActivity).secretOnPage(shown)
 
-    override fun stands(load: SatoriPageRules.Load, ownBar: Boolean) =
-        notifyListeners("load", JSObject().put("state", load.name.lowercase()).put("bar", ownBar))
+    override fun stands(load: SatoriPageRules.Load) =
+        notifyListeners("load", JSObject().put("state", load.name.lowercase()))
 
     // Not kept: a press is for the tab it was made on.
     override fun walletAsked() = notifyListeners("wallet", JSObject())

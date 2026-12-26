@@ -41,12 +41,12 @@ const load = async () => {
 describe('the Satori page’s adapter', () => {
   it('passes each call to the plugin, and each event back', async () => {
     const page = (await load())!;
-    page.show({ top: 24, bottom: 70, dark: true });
+    page.show({ top: 24, bottom: 70, edge: 34, dark: true });
     page.cover(true);
     page.send('{"id":"a"}');
     page.reload();
     page.hide();
-    expect(calls).toEqual([['show', { top: 24, bottom: 70, dark: true }], ['cover', { on: true }], ['send', { text: '{"id":"a"}' }], ['reload'], ['hide']]);
+    expect(calls).toEqual([['show', { top: 24, bottom: 70, edge: 34, dark: true }], ['cover', { on: true }], ['send', { text: '{"id":"a"}' }], ['reload'], ['hide']]);
 
     const said = vi.fn();
     const loaded = vi.fn();
@@ -55,10 +55,10 @@ describe('the Satori page’s adapter', () => {
     const wallet = vi.fn();
     page.onWallet(wallet);
     listeners.get('message')!({ text: 't', origin: 'https://app.satorinet.io' });
-    listeners.get('load')!({ state: 'shown', bar: true });
+    listeners.get('load')!({ state: 'shown' });
     listeners.get('wallet')!({});
     expect(said).toHaveBeenCalledWith('t', 'https://app.satorinet.io');
-    expect(loaded).toHaveBeenCalledWith('shown', true);
+    expect(loaded).toHaveBeenCalledWith('shown');
     expect(wallet).toHaveBeenCalledTimes(1);
     stop();
     await vi.waitFor(() => expect(removed).toHaveBeenCalledWith('message'));

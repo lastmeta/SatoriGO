@@ -249,15 +249,15 @@ export interface NativeSatoriPage {
   /** An answer or an event, as JSON text, to the page. */
   send(text: string): void;
   /** Put the page on the screen: from `top` CSS px below its upper edge to `bottom` above its lower one, light or
-   *  dark as the app is. The first time loads it. */
-  show(place: { top: number; bottom: number; dark: boolean }): void;
+   *  dark as the app is. While it draws a bar of its own it goes on to `edge` above the lower one instead, over the
+   *  app's bar: the shell does that itself, at the page's word. The first time loads it. */
+  show(place: { top: number; bottom: number; edge: number; dark: boolean }): void;
   /** Off the screen and at rest, with what it had kept. */
   hide(): void;
   /** Out of the way while the wallet asks the person something over the app. */
   cover(on: boolean): void;
-  /** How the page stands, told at each change, and whether it draws a bar of its own, which the app's bottom bar
-   *  then stands aside for. Returns the way to stop. */
-  onLoad(listener: (load: SatoriPageLoad, ownBar: boolean) => void): () => void;
+  /** How the page stands, told at each change. Returns the way to stop. */
+  onLoad(listener: (load: SatoriPageLoad) => void): () => void;
   /** The Wallet button in the page's bar was pressed. Returns the way to stop. */
   onWallet(listener: () => void): () => void;
   /** Once more, after it could not be had. */

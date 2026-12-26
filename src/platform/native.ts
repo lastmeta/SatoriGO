@@ -304,7 +304,7 @@ export const nativePhoneData: NativePhoneData | null = isAndroid
 
 /** platforms/android/.../satoripage/SatoriPagePlugin.kt. */
 interface SatoriPagePlugin {
-  show(options: { top: number; bottom: number; dark: boolean }): Promise<void>;
+  show(options: { top: number; bottom: number; edge: number; dark: boolean }): Promise<void>;
   hide(): Promise<void>;
   cover(options: { on: boolean }): Promise<void>;
   send(options: { text: string }): Promise<void>;
@@ -328,7 +328,7 @@ export const nativeSatoriPage: NativeSatoriPage | null = isAndroid
       show: (place) => void SatoriPage.show(place),
       hide: () => void SatoriPage.hide(),
       cover: (on) => void SatoriPage.cover({ on }),
-      onLoad: (listener) => satoriPageHeard<{ state: SatoriPageLoad; bar: boolean }>('load', (e) => listener(e.state, e.bar)),
+      onLoad: (listener) => satoriPageHeard<{ state: SatoriPageLoad }>('load', (e) => listener(e.state)),
       onWallet: (listener) => satoriPageHeard('wallet', () => listener()),
       reload: () => void SatoriPage.reload(),
     }

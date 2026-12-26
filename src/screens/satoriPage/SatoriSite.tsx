@@ -1,9 +1,9 @@
 // The Satori tab as the Satori site itself, in the shell's web view of its own
 // (Android): where that view is put (under the status bar, above the app's
-// bottom bar, or, where the site draws a bar of its own, down to the phone's
-// edge in its place), what the app says while it opens or cannot, Back, and
-// the site's way back to the wallet. The site draws everything else; its
-// requests of the wallet are SatoriPageHost's.
+// bottom bar; where the site draws a bar of its own, the shell takes it down to
+// the phone's edge instead, over the app's), what the app says while it opens or
+// cannot, Back, and the site's way back to the wallet. The site draws everything
+// else; its requests of the wallet are SatoriPageHost's.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { nativeSatoriPage } from '#platform-native';
@@ -12,7 +12,7 @@ import type { NativeSatoriPage, SatoriPageLoad } from '../../platform/types';
 import { useSettingsStore } from '../../store/settingsStore';
 import { useShownFor } from '../dapp/useFirstSecond';
 import { useNav } from '../live/LiveNav';
-import { setSiteBar, useStandsInFront } from './tabFront';
+import { useStandsInFront } from './tabFront';
 
 /** Whether the app's Satori tab is the site, where the shell has the view for it. */
 export const SATORI_SITE_IN_TAB = true;
@@ -33,16 +33,16 @@ function inset(name: '--safe-top' | '--safe-bottom'): number {
 }
 
 /** Where the page goes, in CSS px: below the status bar's room, above the bottom bar (and above the
- *  strip that rides on it, when there is one). With no bar of the app's, down to the phone's own room
- *  at the bottom. */
-function place(): { top: number; bottom: number } {
+ *  strip that rides on it, when there is one), or, under a bar of its own, above the phone's own room. */
+function place(): { top: number; bottom: number; edge: number } {
   const top = inset('--safe-top');
+  const edge = inset('--safe-bottom');
   const floor = document.querySelector('[data-testid="live-history-warning"]') ?? document.querySelector('.bottom-nav');
-  if (!floor) return { top, bottom: inset('--safe-bottom') };
+  if (!floor) return { top, bottom: 0, edge };
   // Measured within the screen it stands on, which fills the window and may still be sliding in
   // (.screen-enter, after an unlock among others): where the bar is in it is where it comes to rest.
   const slid = floor.closest('.app-frame')?.getBoundingClientRect().top ?? 0;
-  return { top, bottom: window.innerHeight - (floor.getBoundingClientRect().top - slid) };
+  return { top, bottom: window.innerHeight - (floor.getBoundingClientRect().top - slid), edge };
 }
 
 export function SatoriSite({ page }: { page: NativeSatoriPage }) {
@@ -56,14 +56,7 @@ export function SatoriSite({ page }: { page: NativeSatoriPage }) {
 
   useStandsInFront();
 
-  useEffect(
-    () =>
-      page.onLoad((next, ownBar) => {
-        setLoad(next);
-        setSiteBar(ownBar);
-      }),
-    [page],
-  );
+  useEffect(() => page.onLoad(setLoad), [page]);
 
   // `openTab` is new at each drawing of the app: the page is listened to once.
   const open = useRef(openTab);
@@ -78,8 +71,8 @@ export function SatoriSite({ page }: { page: NativeSatoriPage }) {
   useEffect(() => {
     put();
     window.addEventListener('resize', put);
-    // The bar (LiveNav) and the warning above it come and go while the tab is open, and the room the
-    // screen leaves the tab changes with them.
+    // The warning above the bar (LiveNav) comes and goes while the tab is open, and the room the
+    // screen leaves the tab changes with it.
     const room = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(put);
     if (behind.current?.parentElement) room?.observe(behind.current.parentElement);
     return () => {

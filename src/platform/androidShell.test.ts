@@ -177,15 +177,31 @@ describe("A secret on the Satori page's screen on Android", () => {
   });
 });
 
-// The site draws a bar of its own, and the app's then stands aside; what its words do is SatoriPageRulesTest's.
+// The site draws a bar of its own, and the view then takes the app's bar's room; what its words do is
+// SatoriPageRulesTest's. The app's page is drawn by the same process as the site's and waits its turn behind
+// it, so neither way of the handover may wait for that page to act.
 describe('The Satori page’s own bar on Android', () => {
   const view = () =>
     readFileSync(new URL('../../platforms/android/app/src/main/java/com/satori/wallet/satoripage/SatoriPageView.kt', import.meta.url), 'utf8');
 
-  it('is told to the app at each showing and change, and its Wallet button as a press that is not kept', () => {
-    expect(view()).toMatch(/if \(first && able\) view\.loadUrl\(SatoriPageRules\.START\)\s*app\.stands\(sight\.load, sight\.ownBar\)/);
-    expect(view()).toMatch(/val moved = next\.load != sight\.load \|\| next\.ownBar != sight\.ownBar\s*see\(next\)\s*if \(moved\) app\.stands\(next\.load, next\.ownBar\)/);
-    expect(satoriPlugin).toMatch(/\.put\("state", load\.name\.lowercase\(\)\)\.put\("bar", ownBar\)/);
+  it('takes the room down to the phone’s edge at the site’s word, in the view itself and before it is seen', () => {
+    expect(view()).toMatch(/fun see\(next: Sight\) \{\s*val was = sight\s*sight = next\s*lay\(\)/);
+    expect(view()).toMatch(/bottomMargin = \(sight\.floor\(overBar, edge\) \* density\)\.roundToInt\(\)/);
+    expect(view()).toMatch(/fun show\(top: Double, overBar: Double, edge: Double, dark: Boolean\)/);
+    expect(satoriPlugin).toMatch(/made\.show\(at\("top"\), at\("bottom"\), at\("edge"\), /);
+    // The app's page is told how the page stands, not of the bar: it has nothing to do about it.
+    expect(view()).toMatch(/val moved = next\.load != sight\.load\s*see\(next\)\s*if \(moved\) app\.stands\(next\.load\)/);
+    expect(satoriPlugin).toMatch(/notifyListeners\("load", JSObject\(\)\.put\("state", load\.name\.lowercase\(\)\)\)/);
+  });
+
+  it('goes only once the app’s page has drawn what the person goes to, unless it was shown again meanwhile', () => {
+    expect(satoriPlugin).toMatch(
+      /fun hide\(call: PluginCall\) = onScreen\(call\) \{\s*val asked = \+\+turn\s*bridge\.webView\.postVisualStateCallback\(asked, object : WebView\.VisualStateCallback\(\) \{\s*override fun onComplete\(requestId: Long\) \{\s*if \(requestId == turn\) page\?\.hide\(\)/,
+    );
+    expect(satoriPlugin).toMatch(/fun show\(call: PluginCall\) = onScreen\(call\) \{\s*turn\+\+/);
+  });
+
+  it('hears its Wallet button as a press that is not kept', () => {
     expect(satoriPlugin).toMatch(/override fun walletAsked\(\) = notifyListeners\("wallet", JSObject\(\)\)/);
   });
 });
@@ -204,7 +220,7 @@ describe('A lost web view process on Android', () => {
 describe("The Satori page after its view's process was lost, on Android", () => {
   it('is not made again by being shown, which says it stopped', () => {
     expect(satoriPlugin).toMatch(
-      /fun show\(call: PluginCall\) = onScreen\(call\) \{\s*if \(stopped\) return@onScreen stands\(SatoriPageRules\.Load\.STOPPED, false\)/,
+      /fun show\(call: PluginCall\) = onScreen\(call\) \{\s*turn\+\+\s*if \(stopped\) return@onScreen stands\(SatoriPageRules\.Load\.STOPPED\)/,
     );
     expect(satoriPlugin).toMatch(/override fun lost\(\) \{\s*stopped = true/);
     expect(satoriPlugin).toMatch(/private companion object \{[^}]*var stopped = false\s*\}/);

@@ -103,7 +103,7 @@ describe('The Satori tab’s view and the daily run', () => {
   it('puts the run’s questions through the rules, at each change of how the page stands', () => {
     expect(view()).toContain('override fun ask(run: Boolean) = questions.put(run, sight.load)');
     expect(view()).toMatch(/ask = \{ run -> view\.evaluateJavascript\(SatoriPageRules\.ask\(run\), null\) \},\s*again = \{ reload\(\) \},\s*failed = \{ daily\.failed\(\) \},/);
-    expect(view()).toMatch(/if \(moved\) app\.stands\(next\.load, next\.ownBar\)\s*questions\.stands\(next\.load\)/);
+    expect(view()).toMatch(/if \(moved\) app\.stands\(next\.load\)\s*questions\.stands\(next\.load\)/);
   });
 
   it('is known to the run while it lives', () => {
