@@ -200,6 +200,11 @@ describe('one bar', () => {
     expect(page.show).toHaveBeenLastCalledWith({ top: 0, bottom: BAR, edge: SAFE, dark: true });
   });
 
+  it('with no bar to measure, ends the page above the phone’s own room', () => {
+    render(tab());
+    expect(page.show).toHaveBeenLastCalledWith({ top: 0, bottom: SAFE, edge: SAFE, dark: true });
+  });
+
   it('the site’s Wallet button opens the Wallet tab', () => {
     render(wallet('network'));
     expect(openTab).not.toHaveBeenCalled();
