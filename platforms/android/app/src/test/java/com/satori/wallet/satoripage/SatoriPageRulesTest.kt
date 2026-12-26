@@ -1,5 +1,6 @@
 package com.satori.wallet.satoripage
 
+import com.satori.wallet.satoripage.SatoriPageRules.Asked
 import com.satori.wallet.satoripage.SatoriPageRules.Bar
 import com.satori.wallet.satoripage.SatoriPageRules.Questions
 import com.satori.wallet.satoripage.SatoriPageRules.Event
@@ -196,6 +197,65 @@ class SatoriPageRulesTest {
         // Left, it keeps its room for the way back; loading anew, it has the app's bar under it again.
         assertEquals(34.0, shown.hearsBar(true).copy(tab = false).floor(overBar = 70.0, edge = 34.0), 0.0)
         assertEquals(70.0, shown.hearsBar(true).after(Event.STARTED).floor(overBar = 70.0, edge = 34.0), 0.0)
+    }
+
+    @Test
+    fun theAppsPageIsUnderTheViewWholeOnlyWhileItIsSeenWithABarOfItsOwn() {
+        val shown = Sight(tab = true, load = Load.SHOWN)
+        assertFalse(shown.coversAll) // the app's bar shows under it
+        val own = shown.hearsBar(true)
+        assertTrue(own.coversAll)
+        assertFalse(own.copy(covered = true).coversAll)
+        assertFalse(own.copy(tab = false).coversAll)
+    }
+
+    // The plugin's two ways of waiting, held by hand: each draw it would be told of, and each bound.
+    private val draws = mutableListOf<Runnable>()
+    private val bounds = mutableListOf<Pair<Long, Runnable>>()
+    private fun asked() = Asked({ draws.add(it) }, { ms, then -> bounds.add(ms to then) })
+
+    @Test
+    fun ofAShowingAndALeavingTheLaterOneIsWhatStands() {
+        val tab = asked()
+        var view = "gone"
+        // Shown, at once, and left before the app's page has drawn: gone once it has.
+        tab.drop()
+        view = "shown"
+        tab.once { view = "gone" }
+        assertEquals("shown", view)
+        draws.last().run()
+        assertEquals("gone", view)
+        // Left, and back before the draw: the showing is done at once and the leaving is dropped.
+        tab.once { view = "gone" }
+        tab.drop()
+        view = "shown"
+        draws.last().run()
+        bounds.last().second.run()
+        assertEquals("shown", view)
+    }
+
+    @Test
+    fun ofACoverPutOnAndTakenOffBeforeADrawOnlyTheSecondIsDoneAndTheTabsAskingIsApart() {
+        val done = mutableListOf<String>()
+        val cover = asked()
+        val tab = asked()
+        cover.once { done.add("covered") }
+        tab.once { done.add("gone") } // the tab left with a sheet up asks both at once
+        cover.once { done.add("uncovered") }
+        // The draws told in the other order.
+        for (draw in draws.asReversed()) draw.run()
+        assertEquals(listOf("uncovered", "gone"), done)
+    }
+
+    @Test
+    fun aDrawNeverToldIsNotWaitedForPastTheBoundAndWhatIsAskedIsDoneOnce() {
+        var times = 0
+        asked().once { times++ }
+        assertEquals(Asked.LATEST_MS, bounds.single().first)
+        bounds.single().second.run() // the app left, or the screen off: no draw
+        assertEquals(1, times)
+        draws.single().run()
+        assertEquals(1, times)
     }
 
     @Test

@@ -33,12 +33,13 @@ function inset(name: '--safe-top' | '--safe-bottom'): number {
 }
 
 /** Where the page goes, in CSS px: below the status bar's room, above the bottom bar (and above the
- *  strip that rides on it, when there is one), or, under a bar of its own, above the phone's own room. */
+ *  strip that rides on it, when there is one), or, under a bar of its own, above the phone's own room.
+ *  With no bar to measure (as a lock takes the screen), above the phone's own room. */
 function place(): { top: number; bottom: number; edge: number } {
   const top = inset('--safe-top');
   const edge = inset('--safe-bottom');
   const floor = document.querySelector('[data-testid="live-history-warning"]') ?? document.querySelector('.bottom-nav');
-  if (!floor) return { top, bottom: 0, edge };
+  if (!floor) return { top, bottom: edge, edge };
   // Measured within the screen it stands on, which fills the window and may still be sliding in
   // (.screen-enter, after an unlock among others): where the bar is in it is where it comes to rest.
   const slid = floor.closest('.app-frame')?.getBoundingClientRect().top ?? 0;

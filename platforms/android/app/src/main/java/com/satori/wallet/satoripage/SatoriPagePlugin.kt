@@ -1,5 +1,6 @@
 package com.satori.wallet.satoripage
 
+import android.view.View
 import android.webkit.WebView
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
@@ -8,14 +9,15 @@ import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
 import com.satori.wallet.MainActivity
 import com.satori.wallet.daily.DailyPhone
+import com.satori.wallet.satoripage.SatoriPageRules.Asked
 
 /** `SatoriPage` in src/platform/native.ts: the app's page tells the Satori view where to be and what the wallet answers. */
 @CapacitorPlugin(name = "SatoriPage")
 class SatoriPagePlugin : Plugin(), SatoriPageView.Events {
     private var page: SatoriPageView? = null
-    // What waits for the app's page is dropped for a later asking: of the tab (show, hide), or of the cover.
-    private var tabAsked = 0
-    private var coverAsked = 0
+    // Asked of the tab (show, hide), and of what the app asks the person over it.
+    private val tab = Asked(::atDraw, ::later)
+    private val cover = Asked(::atDraw, ::later)
 
     // The daily run's job, set again where a force stop had taken it.
     override fun load() {
@@ -27,7 +29,7 @@ class SatoriPagePlugin : Plugin(), SatoriPageView.Events {
      *  so that one waits to be asked for. */
     @PluginMethod
     fun show(call: PluginCall) = onScreen(call) {
-        tabAsked++
+        tab.drop()
         if (stopped) return@onScreen stands(SatoriPageRules.Load.STOPPED)
         val made = page ?: SatoriPageView(activity, this, DailyPhone.daily(context)).also {
             page = it
@@ -39,16 +41,14 @@ class SatoriPagePlugin : Plugin(), SatoriPageView.Events {
 
     @PluginMethod
     fun hide(call: PluginCall) = onScreen(call) {
-        val asked = ++tabAsked
-        onceDrawn({ asked == tabAsked }) { page?.hide() }
+        tab.once { page?.hide() }
     }
 
     /** `{on}`. */
     @PluginMethod
     fun cover(call: PluginCall) = onScreen(call) {
         val on = call.getBoolean("on") == true
-        val asked = ++coverAsked
-        onceDrawn({ asked == coverAsked }) { page?.cover(on) }
+        cover.once { page?.cover(on) }
     }
 
     /** `{text}`: an answer or an event, to the page. */
@@ -80,6 +80,12 @@ class SatoriPagePlugin : Plugin(), SatoriPageView.Events {
 
     override fun secret(shown: Boolean) = (activity as MainActivity).secretOnPage(shown)
 
+    // Under the view the app's page is not seen, its bar with it: nor is it there for a screen reader.
+    override fun covers(whole: Boolean) {
+        bridge.webView.importantForAccessibility =
+            if (whole) View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+    }
+
     override fun stands(load: SatoriPageRules.Load) =
         notifyListeners("load", JSObject().put("state", load.name.lowercase()))
 
@@ -100,12 +106,14 @@ class SatoriPagePlugin : Plugin(), SatoriPageView.Events {
 
     // The view goes, or comes back, once the app's page has drawn what it changed: at once, it would uncover the
     // frame that page drew before (the tab's waiting words), or stand where no bar is drawn yet.
-    private fun onceDrawn(last: () -> Boolean, then: () -> Unit) =
+    private fun atDraw(then: Runnable) =
         bridge.webView.postVisualStateCallback(0, object : WebView.VisualStateCallback() {
-            override fun onComplete(requestId: Long) {
-                if (last()) then()
-            }
+            override fun onComplete(requestId: Long) = then.run()
         })
+
+    private fun later(ms: Long, then: Runnable) {
+        bridge.webView.postDelayed(then, ms)
+    }
 
     private fun onScreen(call: PluginCall, then: () -> Unit) {
         activity.runOnUiThread {

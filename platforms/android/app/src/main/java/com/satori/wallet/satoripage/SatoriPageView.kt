@@ -47,6 +47,8 @@ class SatoriPageView(private val activity: ComponentActivity, private val app: E
         fun secret(shown: Boolean)
         /** How the page stands. */
         fun stands(load: Load)
+        /** Whether the view stands over the whole of the app's page. */
+        fun covers(whole: Boolean)
         /** The Wallet button in the page's own bar was pressed. */
         fun walletAsked()
         /** A finger on the page: the app is in use. */
@@ -173,6 +175,7 @@ class SatoriPageView(private val activity: ComponentActivity, private val app: E
     fun destroy() {
         app.secret(false)
         daily.closed(this)
+        app.covers(false)
         choosing?.onReceiveValue(null)
         files.unregister()
         cameraAnswer.unregister()
@@ -186,6 +189,7 @@ class SatoriPageView(private val activity: ComponentActivity, private val app: E
         val was = sight
         sight = next
         lay()
+        if (next.coversAll != was.coversAll) app.covers(next.coversAll)
         if (next.secure != was.secure) app.secret(next.secure)
         view.visibility = if (next.visible) View.VISIBLE else View.GONE
         if (next.running != was.running) if (next.running) view.onResume() else view.onPause()

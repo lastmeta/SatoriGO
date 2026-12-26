@@ -195,18 +195,26 @@ describe('The Satori page’s own bar on Android', () => {
   });
 
   // Done at once, the view would uncover the frame drawn before: the tab's own waiting words on the way to the
-  // wallet and as an approval comes up, and no bar as one goes.
-  it('is hidden, covered and uncovered only once the app’s page has drawn what changed, by the last asking', () => {
+  // wallet and as an approval comes up, and no bar as one goes. What counts of two askings, and how long the draw
+  // is waited for, is SatoriPageRulesTest's: here, that the plugin asks both of the page's web view.
+  it('is hidden, covered and uncovered once the app’s page has drawn what changed, or at the bound', () => {
+    expect(satoriPlugin).toMatch(/private val tab = Asked\(::atDraw, ::later\)\s*private val cover = Asked\(::atDraw, ::later\)/);
+    expect(satoriPlugin).toMatch(/fun show\(call: PluginCall\) = onScreen\(call\) \{\s*tab\.drop\(\)/);
+    expect(satoriPlugin).toMatch(/fun hide\(call: PluginCall\) = onScreen\(call\) \{\s*tab\.once \{ page\?\.hide\(\) \}/);
+    expect(satoriPlugin).toMatch(/val on = call\.getBoolean\("on"\) == true\s*cover\.once \{ page\?\.cover\(on\) \}/);
     expect(satoriPlugin).toMatch(
-      /private fun onceDrawn\(last: \(\) -> Boolean, then: \(\) -> Unit\) =\s*bridge\.webView\.postVisualStateCallback\(0, object : WebView\.VisualStateCallback\(\) \{\s*override fun onComplete\(requestId: Long\) \{\s*if \(last\(\)\) then\(\)/,
+      /private fun atDraw\(then: Runnable\) =\s*bridge\.webView\.postVisualStateCallback\(0, object : WebView\.VisualStateCallback\(\) \{\s*override fun onComplete\(requestId: Long\) = then\.run\(\)/,
     );
+    expect(satoriPlugin).toMatch(/private fun later\(ms: Long, then: Runnable\) \{\s*bridge\.webView\.postDelayed\(then, ms\)/);
+  });
+
+  // The app's bar is drawn under the view: not seen, it is not to be had by a screen reader either.
+  it('takes the app’s page from a screen reader while it stands over the whole of it, and gives it back', () => {
+    expect(view()).toMatch(/if \(next\.coversAll != was\.coversAll\) app\.covers\(next\.coversAll\)/);
+    expect(view()).toMatch(/fun destroy\(\) \{\s*app\.secret\(false\)\s*daily\.closed\(this\)\s*app\.covers\(false\)/);
     expect(satoriPlugin).toMatch(
-      /fun hide\(call: PluginCall\) = onScreen\(call\) \{\s*val asked = \+\+tabAsked\s*onceDrawn\(\{ asked == tabAsked \}\) \{ page\?\.hide\(\) \}/,
+      /override fun covers\(whole: Boolean\) \{\s*bridge\.webView\.importantForAccessibility =\s*if \(whole\) View\.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else View\.IMPORTANT_FOR_ACCESSIBILITY_AUTO/,
     );
-    expect(satoriPlugin).toMatch(
-      /fun cover\(call: PluginCall\) = onScreen\(call\) \{\s*val on = call\.getBoolean\("on"\) == true\s*val asked = \+\+coverAsked\s*onceDrawn\(\{ asked == coverAsked \}\) \{ page\?\.cover\(on\) \}/,
-    );
-    expect(satoriPlugin).toMatch(/fun show\(call: PluginCall\) = onScreen\(call\) \{\s*tabAsked\+\+/);
   });
 
   it('hears its Wallet button as a press that is not kept', () => {
@@ -228,7 +236,7 @@ describe('A lost web view process on Android', () => {
 describe("The Satori page after its view's process was lost, on Android", () => {
   it('is not made again by being shown, which says it stopped', () => {
     expect(satoriPlugin).toMatch(
-      /fun show\(call: PluginCall\) = onScreen\(call\) \{\s*tabAsked\+\+\s*if \(stopped\) return@onScreen stands\(SatoriPageRules\.Load\.STOPPED\)/,
+      /fun show\(call: PluginCall\) = onScreen\(call\) \{\s*tab\.drop\(\)\s*if \(stopped\) return@onScreen stands\(SatoriPageRules\.Load\.STOPPED\)/,
     );
     expect(satoriPlugin).toMatch(/override fun lost\(\) \{\s*stopped = true/);
     expect(satoriPlugin).toMatch(/private companion object \{[^}]*var stopped = false\s*\}/);

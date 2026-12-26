@@ -172,6 +172,9 @@ object SatoriPageRules {
          */
         fun floor(overBar: Double, edge: Double) = if (ownBar) edge else overBar
 
+        /** Whether the view is seen over the whole of the app's page, its bar with it. */
+        val coversAll get() = visible && ownBar
+
         /** The page's word: a secret came on its screen, or left it. */
         fun hears(secret: Boolean) = copy(secret = secret, heard = true)
 
@@ -190,6 +193,38 @@ object SatoriPageRules {
             bar = bar && (event != Event.COMMITTED || heardBar),
             heardBar = heardBar && event != Event.ASKED && event != Event.STARTED,
         )
+    }
+
+    /**
+     * What is asked of the view and waits for the app's page to draw what it changed, only the last asking
+     * counting. Android says that the draw after its word shows the change, not that the word comes (to an app
+     * left, or with the screen off), so it is not waited for past [LATEST_MS]: the view left over the wallet, or
+     * over what the person is asked, would have no way out.
+     */
+    class Asked(private val atDraw: (Runnable) -> Unit, private val later: (Long, Runnable) -> Unit) {
+        private var last = 0
+
+        /** [then], once: at the draw or at the bound, unless something else is asked first. */
+        fun once(then: () -> Unit) {
+            val mine = ++last
+            val done = Runnable {
+                if (mine == last) {
+                    last++
+                    then()
+                }
+            }
+            atDraw(done)
+            later(LATEST_MS, done)
+        }
+
+        /** Something else was asked and done at once: what waits is dropped. */
+        fun drop() {
+            last++
+        }
+
+        companion object {
+            const val LATEST_MS = 1000L
+        }
     }
 
     /**
