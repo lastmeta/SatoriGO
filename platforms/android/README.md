@@ -156,8 +156,8 @@ a job now: `adb shell cmd jobscheduler run -f <application id> 7303`.
   `bar:wallet` for that button, which opens the Wallet tab. While the page that said `bar:on` is
   shown, the view itself goes down to the phone's edge, over the app's bottom bar: with a page that
   says nothing, one still loading or one that failed, it ends on top of that bar. The view does this
-  at the page's word, and goes away only once the app's page has drawn what comes after it, since
-  that page is drawn by the same process as the site's and may wait its turn.
+  at the page's word. It is hidden, covered and uncovered only once the app's page has drawn what
+  changed, since that page is drawn by the same process as the site's and may wait its turn.
 - While one of the app's own such screens is up, the keyboard is asked to learn nothing typed in any
   box of that screen, and to show no suggestions over a box that asks for none itself
   (`autocomplete="off"`: the phrase, key and code boxes, not a wallet's name), which is then told it

@@ -194,11 +194,19 @@ describe('The Satori page’s own bar on Android', () => {
     expect(satoriPlugin).toMatch(/notifyListeners\("load", JSObject\(\)\.put\("state", load\.name\.lowercase\(\)\)\)/);
   });
 
-  it('goes only once the app’s page has drawn what the person goes to, unless it was shown again meanwhile', () => {
+  // Done at once, the view would uncover the frame drawn before: the tab's own waiting words on the way to the
+  // wallet and as an approval comes up, and no bar as one goes.
+  it('is hidden, covered and uncovered only once the app’s page has drawn what changed, by the last asking', () => {
     expect(satoriPlugin).toMatch(
-      /fun hide\(call: PluginCall\) = onScreen\(call\) \{\s*val asked = \+\+turn\s*bridge\.webView\.postVisualStateCallback\(asked, object : WebView\.VisualStateCallback\(\) \{\s*override fun onComplete\(requestId: Long\) \{\s*if \(requestId == turn\) page\?\.hide\(\)/,
+      /private fun onceDrawn\(last: \(\) -> Boolean, then: \(\) -> Unit\) =\s*bridge\.webView\.postVisualStateCallback\(0, object : WebView\.VisualStateCallback\(\) \{\s*override fun onComplete\(requestId: Long\) \{\s*if \(last\(\)\) then\(\)/,
     );
-    expect(satoriPlugin).toMatch(/fun show\(call: PluginCall\) = onScreen\(call\) \{\s*turn\+\+/);
+    expect(satoriPlugin).toMatch(
+      /fun hide\(call: PluginCall\) = onScreen\(call\) \{\s*val asked = \+\+tabAsked\s*onceDrawn\(\{ asked == tabAsked \}\) \{ page\?\.hide\(\) \}/,
+    );
+    expect(satoriPlugin).toMatch(
+      /fun cover\(call: PluginCall\) = onScreen\(call\) \{\s*val on = call\.getBoolean\("on"\) == true\s*val asked = \+\+coverAsked\s*onceDrawn\(\{ asked == coverAsked \}\) \{ page\?\.cover\(on\) \}/,
+    );
+    expect(satoriPlugin).toMatch(/fun show\(call: PluginCall\) = onScreen\(call\) \{\s*tabAsked\+\+/);
   });
 
   it('hears its Wallet button as a press that is not kept', () => {
@@ -220,7 +228,7 @@ describe('A lost web view process on Android', () => {
 describe("The Satori page after its view's process was lost, on Android", () => {
   it('is not made again by being shown, which says it stopped', () => {
     expect(satoriPlugin).toMatch(
-      /fun show\(call: PluginCall\) = onScreen\(call\) \{\s*turn\+\+\s*if \(stopped\) return@onScreen stands\(SatoriPageRules\.Load\.STOPPED\)/,
+      /fun show\(call: PluginCall\) = onScreen\(call\) \{\s*tabAsked\+\+\s*if \(stopped\) return@onScreen stands\(SatoriPageRules\.Load\.STOPPED\)/,
     );
     expect(satoriPlugin).toMatch(/override fun lost\(\) \{\s*stopped = true/);
     expect(satoriPlugin).toMatch(/private companion object \{[^}]*var stopped = false\s*\}/);
